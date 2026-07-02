@@ -1,15 +1,10 @@
-# Outer Network Container
 resource "aws_vpc" "student_sms_vpc" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
   enable_dns_support   = true
-
-  tags = {
-    Name = "Student-SMS-VPC"
-  }
+  tags                 = { Name = "Student-SMS-VPC" }
 }
 
-# Public Subnets for perimeter resources
 resource "aws_subnet" "public_az_a" {
   vpc_id            = aws_vpc.student_sms_vpc.id
   cidr_block        = "10.0.1.0/24"
@@ -24,7 +19,6 @@ resource "aws_subnet" "public_az_b" {
   tags              = { Name = "Public-Subnet-B" }
 }
 
-# Private App Subnets for core compute engine
 resource "aws_subnet" "private_app_az_a" {
   vpc_id            = aws_vpc.student_sms_vpc.id
   cidr_block        = "10.0.3.0/24"
@@ -39,7 +33,6 @@ resource "aws_subnet" "private_app_az_b" {
   tags              = { Name = "Private-App-Subnet-B" }
 }
 
-# Isolated Database Subnets (No route out)
 resource "aws_subnet" "isolated_db_az_a" {
   vpc_id            = aws_vpc.student_sms_vpc.id
   cidr_block        = "10.0.5.0/24"
@@ -54,7 +47,6 @@ resource "aws_subnet" "isolated_db_az_b" {
   tags              = { Name = "Isolated-DB-Subnet-B" }
 }
 
-# Perimeter Edge Gateways
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.student_sms_vpc.id
   tags   = { Name = "SMS-Internet-Gateway" }
@@ -66,6 +58,44 @@ resource "aws_eip" "nat_eip" {
 
 resource "aws_nat_gateway" "nat_gw" {
   allocation_id = aws_eip.nat_eip.id
-  subnet_id     = aws_subnet.public_az_a.id # Lives securely in public tier
+  subnet_id     = aws_subnet.public_az_a.id
   tags          = { Name = "SMS-NAT-Gateway" }
+}
+
+resource "aws_route_table" "public_rt" {
+  vpc_id = aws_vpc.student_sms_vpc.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+  tags = { Name = "SMS-Public-Route-Table" }
+}
+
+resource "aws_route_table_association" "public_a_assoc" {
+  subnet_id      = aws_subnet.public_az_a.id
+  route_table_id = aws_route_table.public_rt.id
+}
+
+resource "aws_route_table_association" "public_b_assoc" {
+  subnet_id      = aws_subnet.public_az_b.id
+  route_table_id = aws_route_table.public_rt.id
+}
+
+resource "aws_route_table" "private_rt" {
+  vpc_id = aws_vpc.student_sms_vpc.id
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.nat_gw.id
+  }
+  tags = { Name = "SMS-Private-Route-Table" }
+}
+
+resource "aws_route_table_association" "private_a_assoc" {
+  subnet_id      = aws_subnet.private_app_az_a.id
+  route_table_id = aws_route_table.private_rt.id
+}
+
+resource "aws_route_table_association" "private_b_assoc" {
+  subnet_id      = aws_subnet.private_app_az_b.id
+  route_table_id = aws_route_table.private_rt.id
 }

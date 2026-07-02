@@ -9,5 +9,5 @@ terraform {
 }
 
 provider "aws" {
-  region = "us-east-1" # Defines the AWS region for deployment
+  region = "us-east-1"
 }
